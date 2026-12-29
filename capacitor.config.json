@@ -1,0 +1,9 @@
+{
+  "appId": "com.wortquest.a1",
+  "appName": "Wort Quest",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
