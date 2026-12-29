@@ -1,1 +1,199 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#121722"><link rel="apple-touch-icon" href="icon-192.png"><style>body{margin:0}[hidden]{display:none!important}</style><title>Wort Quest</title>
+<meta name="claude:search" content="German A1 vocabulary game with chapter-wise word lists, English and Bangla meanings, pronunciation, der die das quiz and highlighted noun endings.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Hind+Siliguri:wght@400;600&display=swap">
+<style>
+/* one column: mode switch, score line, word card, answers */
+:root{--bg:#eef1f6;--card:#fff;--fg:#172033;--mute:#5c667a;--der:#1f5fbf;--die:#c2334d;--das:#1d7a4f;--line:#cfd6e2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121722;--card:#1d2433;--fg:#eef1f8;--mute:#a3adc2;--der:#7fb0ff;--die:#ff8a9c;--das:#63d39c;--line:#333d52;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121722;--card:#1d2433;--fg:#eef1f8;--mute:#a3adc2;--der:#7fb0ff;--die:#ff8a9c;--das:#63d39c;--line:#333d52;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 "Hind Siliguri",system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+h1{font:800 30px "Bricolage Grotesque",system-ui,sans-serif;margin:0}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button{font:600 17px "Hind Siliguri",system-ui,sans-serif;background:var(--card);color:var(--fg);border:2px solid var(--line);border-radius:10px;padding:12px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--der)}
+button[aria-pressed="true"]{border-color:var(--fg)}
+.stats{display:flex;justify-content:space-between;color:var(--mute);font-variant-numeric:tabular-nums}
+.card{background:var(--card);border-radius:16px;padding:28px 12px;text-align:center;border-top:6px solid var(--line)}
+.word{font:800 34px/1.2 "Bricolage Grotesque",system-ui,sans-serif;overflow-wrap:anywhere}
+.hint{color:var(--mute);min-height:24px}
+#opts{display:flex;flex-direction:column;gap:8px}
+#opts.art{flex-direction:row}#opts.art button{flex:1;font-size:22px}
+.der{color:var(--der)}.die{color:var(--die)}.das{color:var(--das)}
+button.ok{border-color:var(--das);border-width:4px}button.ok::after{content:" ✓"}
+button.no{border-color:var(--die);border-width:4px}button.no::after{content:" ✗"}
 
+select,input{font:600 16px "Hind Siliguri",sans-serif;background:var(--card);color:var(--fg);border:2px solid var(--line);border-radius:10px;padding:10px;min-width:0;width:100%}
+.row>*{min-width:0}
+h2{font:800 20px "Bricolage Grotesque",sans-serif;margin:8px 0 0}
+.item{background:var(--card);border-radius:10px;padding:8px 12px}
+.item b{font-size:18px}.sub{color:var(--mute);font-size:14px}
+mark{background:none;color:inherit;border-bottom:4px solid;border-radius:2px}
+mark.der{color:var(--der)}mark.die{color:var(--die)}mark.das{color:var(--das)}
+.ex{font-size:13px;border:1px solid var(--mute);border-radius:6px;padding:0 5px;margin-left:6px;color:var(--mute)}
+.hint:empty{display:none}
+label{display:block;font-size:14px;color:var(--mute)}
+.tick{float:right;font-size:14px;padding:4px 10px;margin-left:8px}
+.tick[aria-pressed="true"]{border-color:var(--das);color:var(--das)}
+.no-{color:var(--mute);font-variant-numeric:tabular-nums;margin-right:6px}
+#count{font-weight:600}
+.form{display:flex;flex-direction:column;gap:8px}#msg:empty{display:none}
+#list{display:flex;flex-direction:column;gap:6px}
+</style>
+</head><body><main>
+<h1 id="title">Wort Quest</h1>
+<div class="row"><button data-m="list">Lesen</button><button data-m="mean">Wort Spiel</button><button data-m="art">Artikel Spiel</button><button data-m="rule">Artikel Rule</button></div>
+<div class="row" id="filters"><select id="kap" aria-label="Kapitel"></select><select id="pos" aria-label="Word type"></select></div>
+<button id="lab" hidden>✎ Uporer lekha bodlao (ekbar)</button><div id="labbox"></div>
+<p id="msg" class="hint">Word load hocche…</p>
+<div id="quiz" hidden>
+<div class="stats"><span id="lives"></span><span id="score"></span><span id="best"></span></div>
+<div class="card"><div class="word" id="word" lang="de"></div><div class="sub" id="pron"></div><div class="hint" id="hint" aria-live="polite"></div></div>
+<div id="opts"></div>
+<button id="next" hidden></button>
+</div>
+<div id="listbox" hidden><input id="q" type="search" placeholder="Search: German, English, বাংলা" aria-label="Search"><p id="count"></p><div id="list"></div><button id="more">Aro dekhao</button></div>
+<div id="rule" hidden></div>
+</main>
+<script>
+const END={die:"schaft tion keit heit ung tät ei ie in ik ur e",der:"ismus ling ant ist er en el ig or",das:"chen ment lein nis um ma o"};
+const KN=["","Guten Tag!","Freunde, Kollegen und ich","In Hamburg","Guten Appetit!","Alltag und Familie","Zeit mit Freunden","Arbeitsalltag","Fit und gesund","Meine Wohnung","Studium und Beruf","Die Jacke gefällt mir!","Ab in den Urlaub!"];
+const $=id=>document.getElementById(id);
+let READ=null,saveRead,W=[],mode="list",pool=[],queue=[],cur,lives,score,streak,n,done,shown=50;
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const split=w=>{const m=w.de.match(/^(der|die|das) (.+)$/);return m?[m[1],m[2]]:["",w.de]};
+// ending rule: highlight matched part in the colour of the rule; flag exceptions
+function paint(w){
+ const [a,noun]=split(w);
+ if(w.pos!=="Noun"||!a)return esc(w.de);
+ const low=noun.toLowerCase();let g="",e="";
+ for(const k in END)for(const s of END[k].split(" "))if(low.endsWith(s)&&s.length>e.length){g=k;e=s}
+ let html;
+ if(e)html=esc(noun.slice(0,-e.length))+`<mark class="${g}">${esc(noun.slice(-e.length))}</mark>`;
+ else if(a==="das"&&noun.startsWith("Ge")){g="das";html=`<mark class="das">Ge</mark>${esc(noun.slice(2))}`}
+ else html=esc(noun);
+ return `<span class="${a}">${a}</span> ${html}${g&&g!==a?'<span class="ex">Ausnahme</span>':""}`;
+}
+const key=()=>`best-${mode}-${$("kap").value}-${$("pos").value}`;
+const get=()=>{try{return +localStorage.getItem(key())||0}catch(e){return 0}};
+function filtered(){const k=+$("kap").value,p=$("pos").value;return W.filter(w=>(!k||w.k===k)&&(p===""||w.pos===p))}
+function render(){
+ document.querySelectorAll("[data-m]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===mode));
+ $("filters").hidden=mode==="rule";$("pos").disabled=mode==="art";
+ $("rule").hidden=mode!=="rule";$("listbox").hidden=mode!=="list";$("quiz").hidden=true;$("msg").textContent="";
+ if(mode==="list"){shown=50;list()}else if(mode!=="rule")start();
+}
+function list(){
+ const q=$("q").value.trim().toLowerCase();
+ const f=filtered().filter(w=>!q||`${w.de} ${w.en} ${w.bn}`.toLowerCase().includes(q));
+ let h="",last="";
+ for(const w of f.slice(0,shown)){
+  const g=`Kapitel ${w.k} · ${w.pos}`;
+  if(g!==last){h+=`<h2>${g}</h2>`;last=g}
+  h+=`<div class="item">${READ?`<button class="tick" data-n="${w.n}" aria-pressed="${READ.has(w.n)}">${READ.has(w.n)?"✓ Porechi":"Porechi?"}</button>`:""}<span class="no-">${w.n}.</span><b lang="de">${paint(w)}</b><div class="sub">${esc(w.pr)}${w.pl&&w.pl[0]!=="—"?" · "+esc(w.pl):""}</div><div>${esc(w.en)} · ${esc(w.bn)}</div></div>`;
+ }
+ $("list").innerHTML=h||"<p>Kono word paoa jay ni.</p>";
+ $("more").hidden=f.length<=shown;
+ count();
+}
+function count(){
+ if(!READ){$("count").textContent="";return}
+ const f=filtered(),a=f.filter(w=>READ.has(w.n)).length;
+ $("count").textContent=`Porechi: ${READ.size} / ${W.length}`+(f.length<W.length?` · ${$("kap").value==="0"?"(All-K)":`(K-${$("kap").value})`} ${$("pos").value||"All"} ${a} / ${f.length}`:"");
+}
+$("list").onclick=async e=>{const b=e.target.closest(".tick");if(!b)return;
+ const n=+b.dataset.n,on=!READ.has(n);on?READ.add(n):READ.delete(n);
+ b.setAttribute("aria-pressed",on);b.textContent=on?"✓ Porechi":"Porechi?";count();
+ try{await saveRead()}catch(err){$("count").textContent="Save hoy ni. Page reload koro."}};
+async function loadRead(id,db){
+ if(id){const d=db.doc("data/users/"+id+"/read"),snap=await d.get();
+  READ=new Set(snap.exists?snap.data().ids:[]);
+  let q=Promise.resolve();saveRead=()=>q=q.catch(()=>{}).then(()=>d.set({ids:[...READ]}));
+ }else{let a=[];try{a=JSON.parse(localStorage.getItem("read"))||[]}catch(e){}
+  READ=new Set(a);saveRead=async()=>localStorage.setItem("read",JSON.stringify([...READ]));}
+ if(W.length&&mode==="list")list();
+}
+function start(){
+ pool=filtered();
+ if(mode==="art")pool=W.filter(w=>(!+$("kap").value||w.k===+$("kap").value)&&w.pos==="Noun"&&split(w)[0]);
+ if(pool.length<2){$("msg").textContent="Ei filter-e quiz khelar moto word nai. Onno type bachho.";return}
+ $("quiz").hidden=false;queue=mix(pool).slice(0,15);lives=3;score=streak=n=0;next();
+}
+function stats(){$("lives").textContent="❤️".repeat(lives)||"💔";$("score").textContent=`Point: ${score}${streak>1?"  🔥"+streak:""}`;$("best").textContent=`Best: ${get()}`}
+function next(){
+ if(!lives||!queue.length){
+  $("word").textContent=lives?"🏆 Round shesh!":"Game over";$("word").className="word";
+  $("pron").textContent="";$("hint").textContent=`Tomar point: ${score}`;$("opts").innerHTML="";
+  $("next").textContent="Abar khelo";$("next").onclick=start;$("next").hidden=false;stats();return}
+ cur=queue.shift();done=false;n++;$("next").hidden=true;
+ $("word").textContent=mode==="art"?split(cur)[1]:cur.de;$("word").className="word";
+ $("pron").textContent=mode==="art"?"":cur.pr;
+ $("hint").textContent=mode==="art"?`${cur.en} · ${cur.bn}`:"Er mane ki?";
+ const box=$("opts");box.innerHTML="";box.className=mode==="art"?"art":"";
+ let opts;
+ if(mode==="art")opts=["der","die","das"];
+ else{ // wrong answers come from the same word type
+  const seen=new Set([cur.en]);opts=[cur];
+  for(const w of mix(W.filter(w=>w.pos===cur.pos))){if(opts.length===4)break;if(!seen.has(w.en)){seen.add(w.en);opts.push(w)}}
+  opts=mix(opts)}
+ const art=split(cur)[0].split("/");
+ opts.forEach(o=>{const b=document.createElement("button");
+  const right=mode==="art"?art.includes(o):o===cur;
+  b.textContent=mode==="art"?o:`${o.en} · ${o.bn}`;if(mode==="art")b.className=o;
+  b.dataset.r=right?1:"";b.onclick=()=>pick(b,right);box.append(b)});
+ stats();
+}
+function pick(b,right){
+ if(done)return;done=true;
+ if(right){streak++;score+=10+Math.min(streak-1,5)*2}
+ else{streak=0;lives--;b.classList.add("no");queue.splice(3,0,cur)}
+ if(score>get())try{localStorage.setItem(key(),score)}catch(e){}
+ [...$("opts").children].find(x=>x.dataset.r).classList.add("ok");
+ $("word").innerHTML=paint(cur);$("pron").textContent=cur.pr;
+ $("hint").textContent=(right?"Richtig! ":"Falsch. ")+`${cur.en} · ${cur.bn}`;
+ $("next").textContent="Porer word →";$("next").onclick=next;$("next").hidden=false;stats();
+}
+$("rule").innerHTML=["die","der","das"].map(g=>`<h2 class="${g}">${g}</h2><p>-${END[g].split(" ").join(", -")}${g==="das"?", Ge-":""}</p>`).join("")+"<p>Word-er niche rong-kora ongsho = niyomer ending. <b>Ausnahme</b> = ending ek article bole, kintu word-er article alada. Eigulo mukhostho koro.</p>";
+$("kap").innerHTML='<option value="0">All Kapitel</option>'+KN.slice(1).map((t,i)=>`<option value="${i+1}">${i+1}. ${t}</option>`).join("");
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mode=b.dataset.m;if(W.length)render()});
+$("kap").onchange=$("pos").onchange=render;
+$("q").oninput=()=>{shown=50;list()};$("more").onclick=()=>{shown+=50;list()};
+// heading and tab names can be changed once; after saving, the edit button is gone
+const SLOTS=()=>[$("title"),...document.querySelectorAll("[data-m]")];
+const NAMES=["Heading","Button 1","Button 2","Button 3","Button 4"];
+let doc=null;
+const show=t=>SLOTS().forEach((el,i)=>{if(t[i])el.textContent=t[i]});
+const localGet=()=>{try{return JSON.parse(localStorage.getItem("labels"))}catch(e){return null}};
+$("lab").onclick=()=>{
+ $("lab").hidden=true;
+ const f=document.createElement("form");f.className="item form";
+ f.innerHTML=SLOTS().map((el,i)=>`<label>${NAMES[i]}<input name="t${i}" value="${esc(el.textContent)}" maxlength="30" required></label>`).join("")
+  +'<p class="sub">Save korle ar edit kora jabe na. Bhalo kore dekhe nao.</p><p class="hint" role="status"></p><div class="row"><button type="submit">Save</button><button type="button">Batil</button></div>';
+ $("labbox").append(f);
+ const close=()=>{f.remove();$("lab").hidden=false};
+ f.querySelector('[type=button]').onclick=close;
+ f.onsubmit=async e=>{e.preventDefault();
+  const t=SLOTS().map((el,i)=>f.elements["t"+i].value.trim()||el.textContent);
+  try{if(doc)await doc.set({t});else localStorage.setItem("labels",JSON.stringify(t))}
+  catch(err){f.querySelector(".hint").textContent="Save hoy ni. Abar cheshta koro.";return}
+  show(t);f.remove()};
+};
+async function loadLabels(){
+ const db=await window.claude?.use("db"),user=await window.claude?.use("user");
+ const id=db&&user?await user.id():null;
+ let t=null;
+ if(id){doc=db.doc("data/users/"+id+"/labels");const snap=await doc.get();if(snap.exists)t=snap.data().t}
+ else t=localGet();
+ if(t)show(t);
+ await loadRead(id,db);
+}
+loadLabels().catch(()=>{});
+fetch("words.json").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+ W=d.map(([n,k,pos,de,pr,pl,en,bn])=>({n,k,pos,de,pr,pl,en,bn}));
+ $("pos").innerHTML='<option value="">Topic Type</option>'+[...new Set(W.map(w=>w.pos))].map(p=>`<option>${p}</option>`).join("");
+ render();
+}).catch(()=>$("msg").textContent="Word load hoy ni. Page ta reload koro.");
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
